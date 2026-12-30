@@ -1,0 +1,94 @@
+auction_id_counter|42
+bid_id_counter|51
+USER|jankow|31231|Jan|Kowalski|true|false
+USER|jakbin|1234|Jakub|Binek|true|false
+USER|a|1|Anna|Nowak|false|true
+USER|piotrz|31231231|Piotr|Zieliński|false|false
+USER|kasiak|321321321312|Katarzyna|Wiśniewska|false|false
+USER|marekk|3213213123|Marek|Kamiński|true|false
+USER|olaw|42342124|Aleksandra|Wójcik|false|true
+USER|tomaszb|1234|Tomasz|Baran|false|false
+USER|magdal|1234|Magdalena|Lewandowska|false|false
+USER|krzysztofk|1234|Krzysztof|Kowalczyk|false|true
+CATEGORY|Elektronika
+CATEGORY|Samochody
+CATEGORY|Ogród
+CATEGORY|Rodzina
+CATEGORY|Sport
+CATEGORY|Dom i Wnętrze
+CATEGORY|Konsole i Gry
+CATEGORY|Kolekcje
+AUCTION|1|Kosiarka spalinowa Honda|Sprawna, po pelnym serwisie, nowy olej i noz|Ogród|jakbin|jankow|600|750|25|2026-12-30T18:00|true
+AUCTION|2|Zestaw mebli ogrodowych|Stolik technorattanowy i 4 krzesla z poduszkami|Ogród|jakbin|a|900|1150|50|2026-12-29T20:00|true
+AUCTION|3|Wozek dzieciecy 3w1|Gondola, spacerowka i fotelik, stan bardzo dobry|Rodzina|jakbin||800|800|50|2027-01-04T16:00|true
+AUCTION|7|MacBook Pro 14 M3|16GB RAM, 512GB SSD, bateria 98 procent|Elektronika|piotrz|jakbin|5500|6300|100|2027-01-03T19:30|true
+AUCTION|9|Rower gorski Trek Marlin 7|Rama L, kola 29 cali, hamulce hydrauliczne|Sport|marekk|jakbin|2200|10000|100|2027-01-05T17:00|true
+AUCTION|10|Ekspres cisnieniowy DeLonghi|Automatyczny z mlynkiem i spieniaczem mleka|Dom i Wnętrze|a|jakbin|1100|1400|50|2026-12-30T14:00|true
+AUCTION|11|Monitor LG UltraGear 27 144Hz|IPS, 1ms, brak martwych pikseli|Elektronika|tomaszb|jakbin|700|850|50|2027-01-01T18:00|true
+AUCTION|12|Zegarek Casio G-Shock|Wodoodporny, oryginalne pudelko i paragon|Kolekcje|magdal|jakbin|300|100000|20|2026-12-28T22:00|true
+AUCTION|13|Hulajnoga elektryczna Xiaomi|Zasieg 30 km, nowa detka z tylu|Sport|jankow|a|900|1050|50|2026-12-25T18:00|false
+AUCTION|15|Pad xbox|pad 123|Elektronika|a|jakbin|300|300|20|2027-12-27T12:12:12|true
+AUCTION|16|dasd|asdasdas|Elektronika|jakbin||12|12|1|2026-12-27T22:15:15|false
+AUCTION|17|iPhone 15 Pro 256GB|Tytan naturalny, kondycja baterii 96%, bez rys|Elektronika|kasiak|tomaszb|3200|3650|50|2027-01-06T20:00|true
+AUCTION|18|Audi A4 B9 2.0 TDI|2018 rok, S-Line, pelna historia ASO|Samochody|marekk|jakbin|55000|100000|1000|2027-01-08T18:00|true
+AUCTION|19|Volkswagen Golf VII GTI|2017 rok, DSG, 230 KM, zadbany egzemplarz|Samochody|tomaszb|jakbin|48000|54000|1000|2026-12-24T20:00|false
+AUCTION|20|Sony PlayStation 5 Pro|Nowa, fabrycznie zaplombowana, gwarancja 24m|Konsole i Gry|piotrz|magdal|2800|3150|50|2027-01-02T21:00|true
+AUCTION|21|Nintendo Switch OLED|Wersja biala + Zelda Tears of the Kingdom|Konsole i Gry|magdal|kasiak|1100|1320|20|2026-12-26T19:00|false
+AUCTION|22|Xbox Series X 1TB|2 kontrolery, stacja ladujaca, stan idealny|Konsole i Gry|jankow|tomaszb|1600|1850|50|2027-01-04T19:30|true
+AUCTION|23|Robot koszacy Husqvarna|Automower 305, stacja dokujaca i przewod|Ogród|marekk|jankow|3500|4100|100|2027-01-03T17:00|true
+AUCTION|24|Grill gazowy Weber Spirit|3 palniki, pokrowiec gratis, uzywany 1 sezon|Ogród|kasiak|piotrz|1500|1850|50|2026-12-23T18:00|false
+AUCTION|25|Trampolina ogrodowa 366cm|Z siatka zabezpieczajaca i drabinka|Ogród|tomaszb||600|600|25|2027-01-07T15:00|true
+AUCTION|26|Lozeczko dzieciece bukowe|Z materacem kokos-gryka i szuflada|Rodzina|magdal|kasiak|400|520|20|2026-12-25T14:00|false
+AUCTION|27|Rowerek biegowy Puky|Lekki aluminiowy, kolor niebieski|Rodzina|piotrz|tomaszb|150|210|10|2027-01-02T16:00|true
+AUCTION|28|Bieznia elektryczna Domyos|Skladana, predkosc do 16 km/h, Bluetooth|Sport|kasiak|marekk|1400|1750|50|2027-01-05T20:00|true
+AUCTION|29|Narty Atomic Redster 170cm|Po serwisie slizgu i krawedzi, wiazania w komplecie|Sport|tomaszb|jankow|900|1150|50|2026-12-22T18:00|false
+AUCTION|30|Zestaw hantli regulowanych|2x24 kg ze stojakiem, stan jak nowy|Sport|piotrz|jakbin|700|860|20|2027-01-03T21:00|true
+AUCTION|31|Odkurzacz Dyson V15 Detect|Komplet koncowek, podswietlana elektroszczotka|Dom i Wnętrze|magdal|kasiak|1900|2300|50|2027-01-04T18:00|true
+AUCTION|32|Sofa narozna skandynawska|Szary welur, funkcja spania, pojemnik na posciel|Dom i Wnętrze|marekk|piotrz|1800|2200|100|2026-12-24T17:00|false
+AUCTION|33|Lampa stojaca industrialna|Czarny metal, regulowane ramie, zarowka Edison|Dom i Wnętrze|jankow||180|180|10|2027-01-06T14:00|true
+AUCTION|34|Moneta zlota Krugerrand 1oz|Rok 1982, certyfikat autentycznosci|Kolekcje|jankow|marekk|9500|11200|200|2027-01-07T20:00|true
+AUCTION|35|Karta Pokemon Charizard 1999|Base Set Holo, stan Near Mint w koszulce PSA|Kolekcje|tomaszb|jakbin|2500|3400|100|2026-12-26T21:00|false
+AUCTION|36|Zestaw znaczkow PRL 1950-1980|Klaser 32 strony, ponad 400 sztuk|Kolekcje|kasiak|magdal|250|340|15|2026-12-21T16:00|false
+AUCTION|37|Karta graficzna RTX 4080 Super|MSI Gaming X Slim, gwarancja 30 miesiecy|Elektronika|marekk|tomaszb|3800|4350|50|2027-01-05T22:00|true
+AUCTION|38|Sluchawki Sony WH-1000XM5|Czarne, aktywna redukcja halasu, etui w zestawie|Elektronika|magdal|piotrz|850|1050|25|2026-12-25T20:00|false
+AUCTION|39|Aparat Sony A7 IV + 28-70mm|Przebieg 4200 zdjec, dwie baterie oryginalne|Elektronika|jankow|kasiak|7500|8600|100|2027-01-06T19:00|true
+AUCTION|40|Skoda Octavia IV 1.5 TSI|2021 rok, pierwszy wlasciciel, salon Polska|Samochody|piotrz|marekk|62000|65000|1000|2027-01-09T18:00|true
+AUCTION|41|Kierownica Logitech G923|Z pedalami i drazkiem zmiany biegow, PC/PS5|Konsole i Gry|kasiak|jakbin|900|1100|25|2027-01-02T20:00|true
+BID|1|625|1|Kosiarka spalinowa Honda|jankow|2026-12-25T14:10
+BID|2|650|1|Kosiarka spalinowa Honda|a|2026-12-25T15:20
+BID|3|700|1|Kosiarka spalinowa Honda|piotrz|2026-12-25T17:05
+BID|4|750|1|Kosiarka spalinowa Honda|jankow|2026-12-26T10:30
+BID|5|950|2|Zestaw mebli ogrodowych|a|2026-12-25T16:05
+BID|6|1050|2|Zestaw mebli ogrodowych|jankow|2026-12-25T18:30
+BID|7|1150|2|Zestaw mebli ogrodowych|a|2026-12-26T11:15
+BID|17|5800|7|MacBook Pro 14 M3|a|2026-12-26T13:30
+BID|18|6000|7|MacBook Pro 14 M3|jankow|2026-12-26T15:50
+BID|19|6300|7|MacBook Pro 14 M3|jakbin|2026-12-26T20:15
+BID|22|2500|9|Rower gorski Trek Marlin 7|tomaszb|2026-12-26T22:30
+BID|23|1400|10|Ekspres cisnieniowy DeLonghi|jakbin|2026-12-27T01:47:45
+BID|25|10000|9|Rower gorski Trek Marlin 7|jakbin|2026-12-27T02:06:13
+BID|26|440|12|Zegarek Casio G-Shock|jakbin|2026-12-27T21:40:18
+BID|27|5000|12|Zegarek Casio G-Shock|a|2026-12-27T21:40:24
+BID|28|100000|12|Zegarek Casio G-Shock|jakbin|2026-12-27T21:40:35
+BID|29|300|15|Pad xbox|jakbin|2026-12-27T21:41:28
+BID|30|55000|18|Audi A4 B9 2.0 TDI|jankow|2026-12-25T10:05:12
+BID|31|56000|18|Audi A4 B9 2.0 TDI|piotrz|2026-12-25T10:18:40
+BID|32|57000|18|Audi A4 B9 2.0 TDI|jakbin|2026-12-25T11:02:15
+BID|33|58000|18|Audi A4 B9 2.0 TDI|tomaszb|2026-12-25T11:44:09
+BID|34|59000|18|Audi A4 B9 2.0 TDI|kasiak|2026-12-25T12:30:55
+BID|35|60000|18|Audi A4 B9 2.0 TDI|piotrz|2026-12-25T13:15:21
+BID|36|61000|18|Audi A4 B9 2.0 TDI|jankow|2026-12-25T14:08:33
+BID|37|62000|18|Audi A4 B9 2.0 TDI|jakbin|2026-12-25T15:22:19
+BID|38|63000|18|Audi A4 B9 2.0 TDI|magdal|2026-12-25T16:40:04
+BID|39|64000|18|Audi A4 B9 2.0 TDI|tomaszb|2026-12-25T18:11:47
+BID|40|65000|18|Audi A4 B9 2.0 TDI|piotrz|2026-12-25T19:50:30
+BID|41|66000|18|Audi A4 B9 2.0 TDI|jakbin|2026-12-26T09:12:08
+BID|42|67000|18|Audi A4 B9 2.0 TDI|kasiak|2026-12-26T10:45:52
+BID|43|68000|18|Audi A4 B9 2.0 TDI|jankow|2026-12-26T12:19:16
+BID|44|69000|18|Audi A4 B9 2.0 TDI|tomaszb|2026-12-26T14:33:41
+BID|45|70000|18|Audi A4 B9 2.0 TDI|jakbin|2026-12-26T16:05:27
+BID|46|71000|18|Audi A4 B9 2.0 TDI|piotrz|2026-12-26T18:22:10
+BID|47|72000|18|Audi A4 B9 2.0 TDI|magdal|2026-12-27T09:40:03
+BID|48|73000|18|Audi A4 B9 2.0 TDI|jakbin|2026-12-27T14:15:48
+BID|49|74000|18|Audi A4 B9 2.0 TDI|piotrz|2026-12-27T19:30:22
+BID|50|100000|18|Audi A4 B9 2.0 TDI|jakbin|2026-12-27T22:59:11
