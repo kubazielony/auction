@@ -2,44 +2,69 @@ package server;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import model.*;
 
+/**
+ * Klasa narzędziowa odpowiedzialna za trwały odczyt i atomowy zapis stanu serwera w pliku tekstowym.
+ */
 public class DataService {
+    private DataService() {}
 
-    public static void loadData(String path, AppService appService) {
-        String content = DataService.readLines(path);
-        String[] parts = content.split("\\|", -1);
-        for (int i = 0; i < parts.length - 1; i++) {
-            if (parts[i].equals("auction_id_counter")) {
-                appService.auctionIdCounter = Model.parseInt(parts[i + 1]);
-            } else if (parts[i].equals("bid_id_counter")) {
-                appService.bidIdCounter = Model.parseInt(parts[i + 1]);
-            }
+    /**
+     * Wczytuje dane użytkowników, kategorii, aukcji, ofert oraz liczników ID z pliku tekstowego
+     * (linia po linii w kodowaniu UTF-8).
+     *
+     * @param filePath   ścieżka do pliku danych
+     * @param appService instancja {@link AppService}, do której trafiają wczytane dane
+     */
+    public static void loadData(String filePath, AppService appService) {
+        Path path = Paths.get(filePath);
+        if (!Files.exists(path)) {
+            return;
         }
-
-        List<Model> models = Model.toObjects(content);
-        for (Model m : models) {
-            if (m instanceof User u) {
-                appService.users.add(u);
+        try {
+            List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
+            for (String rawLine : lines) {
+                String line = rawLine.trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+                if (line.startsWith("auction_id_counter|")) {
+                    appService.setAuctionIdCounter(Model.parseInt(line.substring("auction_id_counter|".length())));
+                } else if (line.startsWith("bid_id_counter|")) {
+                    appService.setBidIdCounter(Model.parseInt(line.substring("bid_id_counter|".length())));
+                } else if (line.startsWith("USER|")) {
+                    appService.getUsers().add(new User().toObject(line));
+                } else if (line.startsWith("CATEGORY|")) {
+                    appService.getCategories().add(new Category().toObject(line));
+                } else if (line.startsWith("AUCTION|")) {
+                    appService.getAuctions().add(new Auction().toObject(line));
+                } else if (line.startsWith("BID|")) {
+                    appService.getBids().add(new Bid().toObject(line));
+                }
             }
-            else if (m instanceof Category c) {
-                appService.categories.add(c);
-            }
-            else if (m instanceof Auction a) {
-                appService.auctions.add(a);
-            }
-            else if (m instanceof Bid b) {
-                appService.bids.add(b);
-            }
+        } catch (IOException e) {
+            e.printStackTrace();
         }
     }
 
-    public static synchronized void saveData(String filePath, List<Model> models, int auctionIdCounter, int bidIdCounter) {
+    /**
+     * Zapisuje wszystkie modele oraz liczniki ID do pliku w sposób bezpieczny
+     * (zapis do pliku tymczasowego {@code .tmp}, a następnie podmiana docelowego pliku).
+     *
+     * @param filePath         ścieżka docelowego pliku danych
+     * @param models           lista wszystkich obiektów modelu do zapisania
+     * @param auctionIdCounter aktualna wartość licznika ID aukcji
+     * @param bidIdCounter     aktualna wartość licznika ID ofert
+     */
+    public static void saveData(String filePath, List<Model> models, int auctionIdCounter, int bidIdCounter) {
         List<String> lines = new ArrayList<>();
         lines.add("auction_id_counter|" + auctionIdCounter);
         lines.add("bid_id_counter|" + bidIdCounter);
@@ -51,24 +76,15 @@ public class DataService {
             if (path.getParent() != null) {
                 Files.createDirectories(path.getParent());
             }
-            Files.write(path, lines, StandardCharsets.UTF_8);
+            Path tempPath = path.resolveSibling(path.getFileName().toString() + ".tmp");
+            Files.write(tempPath, lines, StandardCharsets.UTF_8);
+            try {
+                Files.move(tempPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tempPath, path, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             e.printStackTrace();
-        }
-    }
-
-    private static String readLines(String filePath) {
-        Path path = Paths.get(filePath);
-        if (!Files.exists(path)) {
-            return "";
-        }
-        try {
-            return Files.readString(path, StandardCharsets.UTF_8)
-                    .replace("\r", "")
-                    .replace("\n", "|");
-        } catch (IOException e) {
-            e.printStackTrace();
-            return "";
         }
     }
 }

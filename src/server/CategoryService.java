@@ -2,61 +2,103 @@ package server;
 
 import java.util.List;
 
+import model.Auction;
 import model.Category;
 import model.User;
 
-public class CategoryService {
+/**
+ * Serwis zarządzający kategoriami aukcji (pobieranie listy, dodawanie oraz usuwanie
+ * przez administratora z ochroną kategorii zawierających aktywne aukcje).
+ */
+public class CategoryService implements Service {
     private final AppService appService;
 
+    /**
+     * Tworzy serwis kategorii powiązany z {@link AppService}.
+     *
+     * @param appService centralny serwis aplikacji
+     */
     public CategoryService(AppService appService) {
         this.appService = appService;
     }
 
-    public String handleMessage(String command, String message, User sessionUser) {
+    /** {@inheritDoc} */
+    @Override
+    public ServiceResponse handleMessage(String command, String message, User sessionUser) {
         return switch (command) {
-            case "GET_CATEGORIES" -> getCategories(sessionUser);
+            case "GET_CATEGORIES" -> getCategories(message, sessionUser);
             case "ADD_CATEGORY" -> addCategory(message, sessionUser);
             case "DELETE_CATEGORY" -> deleteCategory(message, sessionUser);
-            default -> "ERROR|Nieznana komenda";
+            default -> new ServiceResponse("ERROR|Nieznana komenda");
         };
     }
 
-    public synchronized String getCategories(User sessionUser) {
+    private ServiceResponse getCategories(String message, User sessionUser) {
+        String[] parts = message.split("\\|", -1);
+        if (parts.length != 1) {
+            return new ServiceResponse("ERROR|Nieprawidłowy format komunikatu");
+        }
+        return new ServiceResponse(buildCategoriesResponse());
+    }
+
+    private String buildCategoriesResponse() {
         String result = "CATEGORIES";
-        List<Category> categories = appService.categories;
+        List<Category> categories = appService.getCategories();
         for (Category category : categories) {
             result += "|" + category.toString();
         }
         return result;
     }
 
-    public synchronized String deleteCategory(String message, User sessionUser) {
+    private ServiceResponse deleteCategory(String message, User sessionUser) {
         if (!sessionUser.isAdmin()) {
-            return "ERROR|Brak uprawnień";
+            return new ServiceResponse("ERROR|Brak uprawnień");
         }
-        Category category = new Category().toObject(message);
-        for (Category c : appService.categories){
-            if (c.getName().equals(category.getName())){
-                appService.categories.remove(c);
+        String[] parts = message.split("\\|", -1);
+        if (parts.length != 3 || !parts[1].equals("CATEGORY")) {
+            return new ServiceResponse("ERROR|Nieprawidłowy format komunikatu");
+        }
+        String name = parts[2].trim();
+        if (name.isEmpty()) {
+            return new ServiceResponse("ERROR|Nieprawidłowa nazwa kategorii");
+        }
+        for (Category c : appService.getCategories()) {
+            if (c.getName().equals(name)) {
+                for (Auction a : appService.getAuctions()) {
+                    if (a.isActive() && name.equals(a.getCategory())) {
+                        return new ServiceResponse("ERROR|Nie można usunąć kategorii z aktywnymi aukcjami");
+                    }
+                }
+                appService.getCategories().remove(c);
                 appService.save();
-                return getCategories(sessionUser);
+                return new ServiceResponse(buildCategoriesResponse(), "EVENT|CATEGORIES_CHANGED");
             }
         }
-        return "ERROR|Nie znaleziono kategorii do usunięcia";
+        return new ServiceResponse("ERROR|Nie znaleziono kategorii do usunięcia");
     }
 
-    public synchronized String addCategory(String message, User sessionUser) {
+    private ServiceResponse addCategory(String message, User sessionUser) {
         if (!sessionUser.isAdmin()) {
-            return "ERROR|Brak uprawnień";
+            return new ServiceResponse("ERROR|Brak uprawnień");
         }
-        Category category = new Category().toObject(message);
-        for (Category c : appService.categories){
-            if (c.getName().equals(category.getName())){
-                return "ERROR|Kategoria o tej nazwie już istnieje";
+        String[] parts = message.split("\\|", -1);
+        if (parts.length != 3 || !parts[1].equals("CATEGORY")) {
+            return new ServiceResponse("ERROR|Nieprawidłowy format komunikatu");
+        }
+        String name = parts[2].trim();
+        if (name.isEmpty()) {
+            return new ServiceResponse("ERROR|Podaj nazwę kategorii");
+        }
+        if (name.length() > 30) {
+            return new ServiceResponse("ERROR|Nazwa kategorii może mieć maksymalnie 30 znaków");
+        }
+        for (Category c : appService.getCategories()) {
+            if (c.getName().equalsIgnoreCase(name)) {
+                return new ServiceResponse("ERROR|Kategoria o tej nazwie już istnieje");
             }
         }
-        appService.categories.add(category);
+        appService.getCategories().add(new Category(name));
         appService.save();
-        return getCategories(sessionUser);
+        return new ServiceResponse(buildCategoriesResponse(), "EVENT|CATEGORIES_CHANGED");
     }
 }

@@ -1,0 +1,237 @@
+========================================================================
+ANALIZA PROJEKTU I LISTA POPRAWEK - SYSTEM AUKCJI (TPIII 2026)
+========================================================================
+Kolejnosc: od najwazniejszych poprawek do najmniej waznych.
+Oznaczaj wykonane punkty jako [x].
+
+------------------------------------------------------------------------
+PARTIA 1: KRYTYCZNE (uruchamianie, bezpieczenstwo, protokol, walidacja)
+------------------------------------------------------------------------
+
+[x] 1. Sciezka do pliku danych w src/server/Server.java (linia 5)
+    - Usunac zahardkodowana sciezke "/Users/kubabinek/Desktop/auction/src/server/data.txt".
+    - Uzyc sciezki wzglednej (np. "data.txt" lub args[0] z domyslnym fallbackiem).
+    - Opcjonalnie pozwolic na podanie portu przez args.
+    - Jesli plik danych nie istnieje, utworzyc domyslne konto administratora (zeby dalo sie zalogowac na czystym starcie).
+
+[x] 2. Luka uprawnien i wyciek hasla w src/server/UserService.java (linie 26-56)
+    - W register() wymusic user.setAdmin(false) i user.setBlocked(false)
+      (nie ufac wartosciom przeslanym w komunikacie od klienta).
+    - W login() i register() odsylac u.toStringSafe() zamiast u.toString(),
+      aby nie wysylac jawnego hasla przez siec.
+
+[x] 3. Sanityzacja znakow protokolu ('|', '\n', '\r') we wszystkich wejsciach
+    - Zablokowac lub oczyscic znaki '|', '\n', '\r' po stronie klienta i serwera.
+    - Szczegolnie wazne dla TextArea opisu w src/templates/AddAuction.java (linia 25),
+      gdzie Enter ('\n') rozbija protokol liniowy TCP (readLine) i plik data.txt.
+    - Sprawdzac rowniez w: Login, Register, Categories, UserService, AuctionService,
+      CategoryService, BidService.
+
+[x] 4. Brak walidacji przy tworzeniu aukcji
+    Pliki: src/server/AuctionService.java (linie 64-74),
+           src/templates/AddAuction.java (linie 72-104)
+    - Sprawdzac po stronie serwera (i wstepnie w GUI):
+      * niepusty tytul i opis,
+      * kategoria istnieje na liscie kategorii serwera,
+      * startingPrice > 0,
+      * step > 0,
+      * endTime != null oraz endTime.isAfter(LocalDateTime.now()).
+    - Na serwerze zawsze wymuszac:
+      * auction.setCurrentPrice(auction.getStartingPrice()),
+      * auction.setWinnerLogin(""),
+      * auction.setActive(true).
+
+[x] 5. Walidacja kwoty oferty i nazwy kategorii
+    Pliki: src/server/BidService.java (linie 35-61),
+           src/templates/AuctionView.java (linie 50-54),
+           src/server/CategoryService.java (linie 48-61)
+    - W AuctionView i BidService sprawdzac, czy wpisana kwota to poprawna dodatnia liczba
+      calkowita (zamiast cichego zwracania 0 przez Model.parseInt()).
+    - W CategoryService.addCategory() odrzucac puste/biale nazwy kategorii (trim().isEmpty()).
+
+[x] 6. Jawne kodowanie UTF-8 na strumieniach TCP
+    Pliki: src/server/Connection.java (linie 39-40),
+           src/client/Connection.java (linie 27-28)
+    - Ustawic StandardCharsets.UTF_8 w InputStreamReader i PrintWriter (OutputStreamWriter)
+      po stronie serwera i klienta, aby polskie znaki dzialaly niezaleznie od systemu (np. Windows).
+
+------------------------------------------------------------------------
+PARTIA 2: WSPOLBIEZNOSC I SIEC NA SERWERZE (38 pkt w karcie oceny!)
+------------------------------------------------------------------------
+
+[x] 7. Przeniesienie Connection.broadcast(...) POZA sekcje krytyczna (lock)
+    Pliki: src/server/AppService.java (linie 70-118),
+           src/server/BidService.java (linia 75),
+           src/server/AuctionService.java (linie 71, 107),
+           src/server/UserService.java (linia 87)
+    - Obecnie broadcast() robi operacje sieciowe I/O i lapie synchronized(writer)
+      podczas trzymania globalnego AppService.lock -> ryzyko zawieszenia calego serwera / deadlocka.
+    - Rozwiazanie: zwracac z serwisow obiekt wyniku (odpowiedz + ewentualny event do rozeslania)
+      i wywolywac Connection.broadcast(...) dopiero PO lock.unlock()
+      (tak jak juz jest zrobione w AppService.closeExpiredAuctions()).
+
+[x] 8. Ujednolicenie mechanizmu synchronizacji na serwerze
+    Pliki: src/server/AppService.java, UserService.java, AuctionService.java,
+           CategoryService.java, BidService.java, ReportService.java, DataService.java
+    - Usunac nadmiarowe slowa kluczowe synchronized z metod serwisow
+      (UserService, AuctionService, CategoryService, BidService) oraz static synchronized
+      z DataService.saveData().
+    - Zostawic jeden czysty i spojny mechanizm synchronizacji:
+      ReentrantReadWriteLock (odczyty pod readLock, zapisy pod writeLock)
+      lub czysty ReentrantLock w AppService.
+
+[x] 9. Ochrona schedulera i zamykanie przeterminowanych aukcji przy starcie
+    Plik: src/server/AppService.java (linie 32-68)
+    - Owinac cialo closeExpiredAuctions() w try-catch (Exception e) z logowaniem bledu
+      (nieprzechwycony wyjatek w scheduleAtFixedRate permanentnie zabija zadanie!).
+    - Zamykac przeterminowane aukcje od razu przy starcie (initialDelay = 0 lub wywolanie w konstruktorze).
+
+[x] 10. Pula watkow, sesje zalogowanych i obsluga bledow na serwerze
+    Pliki: src/server/Connection.java, src/server/Server.java
+    - Zastapic nieograniczone new Thread(...) pula watkow ExecutorService
+      (np. Executors.newCachedThreadPool() lub newFixedThreadPool).
+    - Wysylac broadcast tylko do ZALOGOWANYCH klientow (powiazac PrintWriter ze stanem sesji).
+    - W broadcast() sprawdzac writer.checkError() i usuwac martwe polaczenia.
+    - W handleClient() owinac wywolanie handleMessage(...) w try-catch (Exception e),
+      zeby nieoczekiwany wyjatek odsylal "ERROR|..." zamiast zrywac polaczenie.
+    - W Server.java dodac log uruchomienia serwera (port, sciezka danych) oraz
+      Runtime.getRuntime().addShutdownHook(...) zamykajacy scheduler, pule watkow i socket.
+
+------------------------------------------------------------------------
+PARTIA 3: SIEC PO STRONIE KLIENTA, SWING EDT I ZDARZENIA NA ZYWO
+------------------------------------------------------------------------
+
+[x] 11. Obsluga zerwania polaczenia / EOF i timeout w src/client/Connection.java (linie 36-69)
+    - Gdy in.readLine() zwroci null (serwer zamknal polaczenie), w bloku finally watku nasluchujacego
+      zamknac i wyzerowac socket/in/out oraz odblokowac oczekujace sendAndReceive().
+    - Unikac desynchronizacji kolejki responses (np. zastapic gola BlockingQueue mechanizmem
+      CompletableFuture dla biezacego zadania lub czyscic kolejke przed wyslaniem).
+    - Dodać timeout w sendAndReceive() (np. 5 sekund), zeby klient nigdy nie zawisl na zawsze.
+
+[x] 12. Poprawne uzywanie watku Swing EDT (nieblokowanie GUI)
+    Pliki: src/client/Client.java (linia 5), src/client/GUI.java, src/templates/*.java
+    - W Client.main() uruchamiac GUI przez SwingUtilities.invokeLater(GUI::setViewLogin).
+    - Przeniesc wywolania sieciowe Connection.sendAndReceive(...) z EDT (konstruktory widokow,
+      ActionListenery przyciskow) do watku roboczego (np. ExecutorService / SwingWorker),
+      a aktualizacje komponentow Swing wykonywac w SwingUtilities.invokeLater(...).
+
+[x] 13. Dokladne eventy, ogloszenie zwyciezcy i komunikaty dla uzytkownika
+    Pliki: src/server/AppService.java, src/server/CategoryService.java,
+           src/client/GUI.java, src/templates/*.java
+    - W EVENT|AUCTION_CLOSED przesylac tez tytul, cene koncowa i zwyciezce
+      (np. EVENT|AUCTION_CLOSED|<id>|<tytul>|<cena>|<zwyciezca>) i wyswietlac uzytkownikowi
+      wyrazne powiadomienie o zakonczeniu / wygranej.
+    - W src/templates/AuctionView.java (linie 160-165):
+      * reagowac tylko na EVENT dotyczacy aktualnie ogladanej aukcji (sprawdzac auctionId),
+      * nie odswiezac podwojnie po wlasnym PLACE_BID,
+      * jesli admin usunal ogladana aukcje, poinformowac uzytkownika i wrocic do listy aukcji.
+    - W src/client/GUI.java (linie 125-133): po wymuszonym wylogowaniu za blokade konta
+      wyswietlic uzytkownikowi komunikat ("Twoje konto zostalo zablokowane").
+    - W CategoryService rozsylac EVENT|CATEGORIES_CHANGED przy dodaniu/usunieciu kategorii,
+      a w src/templates/Auctions.java (linie 226-231) usunac blokade categoriesLoaded,
+      zeby ComboBox kategorii aktualizowal sie na biezaco (zachowujac wybrany filtr).
+    - Dodac obsluge EVENT w: MyBids.java, Reports.java, Categories.java, Users.java.
+
+------------------------------------------------------------------------
+PARTIA 4: LOGIKA BIZNESOWA, TRWALOSC DANYCH I BLEDY UI
+------------------------------------------------------------------------
+
+[x] 14. Blad ukladu kolumn w src/templates/Categories.java (linie 45-73)
+    - addHeader() dodaje 6 komponentow do GridLayout(1, 6), a addRow() dodaje 7
+      (nazwa + 5 pustych Label + RedButton "Usun") -> rozjechane kolumny.
+    - Przerobic na GUI.createTableRow(...) tak jak w pozostalych tabelach.
+
+[x] 15. Spojnosc kategorii i raportow administratora
+    Pliki: src/server/CategoryService.java (linie 33-46),
+           src/server/ReportService.java (linie 22-56)
+    - Obsluzyc usuwanie kategorii majacej przypisane aukcje:
+      * albo zablokowac usuniecie kategorii, jesli istnieja w niej aukcje,
+      * albo raportowac rowniez usuniete kategorie, aby zakonczone aukcje nie znikaly z raportu.
+    - W ReportService: nie doliczac do wartosci zakonczonych aukcji tych, ktore zakonczyly sie
+      BEZ ZADNEJ OFERTY (winnerLogin puste, np. aukcja nr 16 w data.txt).
+    - Uzyc typu long zamiast int dla totalValue i sumValue (ochrona przed przepelnieniem).
+    - Zweryfikowac kryterium "5 najdrozszych aukcji" (czy brac pod uwage tylko aukcje z ofertami /
+      zakonczone, czy wszystkie).
+
+[x] 16. Bezpieczniejszy odczyt i zapis pliku w src/server/DataService.java
+    - Wczytywac plik linia po linii (Files.readAllLines) zamiast sklejac caly plik
+      przez .replace("\n", "|") i szukac znacznikow w jednym wielkim stringu.
+    - Zapisywac atomowo: zapis do pliku tymczasowego (np. data.txt.tmp), a nastepnie
+      Files.move(..., StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE).
+
+------------------------------------------------------------------------
+PARTIA 5: OOP I CZYSTOSC ARCHITEKTURY (8 pkt w karcie oceny)
+------------------------------------------------------------------------
+
+[x] 17. Enkapsulacja w AppService.java i Server.java
+    Pliki: src/server/AppService.java (linie 14-21), src/server/Server.java (linie 5-6)
+    - Zmienic pola users, categories, auctions, bids, auctionIdCounter, bidIdCounter, lock
+      z public na private (lub package-private) z odpowiednimi metodami dostepowymi.
+    - Przekazywac instancje AppService przez konstruktor do server.Connection zamiast
+      globalnego public static Server.appService.
+
+[x] 18. Wspolny interfejs serwisow i prawdziwe Model.isValid()
+    Pliki: src/server/*Service.java, src/model/*.java
+    - Utworzyc wspolny interfejs dla serwisow (np. CommandHandler / Service z metoda handleMessage)
+      i uzywac go polimorficznie w AppService (np. przez mape komend -> serwis).
+    - Zaimplementowac prawdziwa walidacje w isValid() w klasach User, Category, Auction, Bid, Error
+      (zamiast obecnego "return true;") i wywolywac ja podczas obslugi komunikatow.
+
+[x] 19. Struktura pakietow, kolizja model.Error i martwy kod
+    - Przeniesc pakiet templates do podpakietu client.templates (lub client.view),
+      zeby projekt miescil sie scisle w wymaganych pakietach: model, server, client.
+    - Rozwazyc zmiane nazwy src/model/Error.java (np. na ErrorMessage), aby nie kolidowala
+      z java.lang.Error.
+    - Usunac martwy przypadek "ADD_AUCTION" z src/server/AppService.java (linia 89).
+
+------------------------------------------------------------------------
+PARTIA 6: DROBNE POPRAWKI UX I PORZADKI W KODZIE
+------------------------------------------------------------------------
+
+[x] 20. Drobne poprawki interfejsu i komunikatow
+    - src/templates/AuctionView.java (linie 114-122):
+      * czyscic bidsTable niezaleznie od tego, czy lista ofert jest pusta,
+      * wyswietlac etykiete "Brak ofert", gdy nie ma zadnej oferty,
+      * (opcjonalnie) wyswietlac oferty od najnowszej do najstarszej.
+    - src/templates/WonAuctions.java (linie 37-60):
+      * usunac niepotrzebny Timer (1 s) i kolumny "Do konca" / "Aktywna",
+      * pokazac zamiast nich np. cene koncowa i date zakonczenia.
+    - src/client/GUI.java (linie 112-122):
+      * wycentrowac okno ponownie po zmianie rozmiaru miedzy Login/Register a panelem 1250x650.
+    - src/templates/Categories.java i src/templates/Users.java:
+      * czyscic errorLabel po kazdej udanej operacji.
+    - src/templates/Auctions.java (linie 108-120):
+      * dodac walidacje minPrice < 0, maxPrice < 0 oraz minPrice > maxPrice w filtrze.
+    - Poprawic literowki w komunikatach serwera:
+      * "Aukcja nieistnieje" -> "Aukcja nie istnieje" (AuctionService.java),
+      * "Nieznaleziony uzytkownik" -> "Nie znaleziono uzytkownika" (UserService.java),
+      * brak polskich znakow: "Brak uprawnien", "Aukcja niedostepna".
+    - (Opcjonalnie) Wydzielic wspolna klase bazowa dla tabel w Auctions, MyAuctions i WonAuctions,
+      aby usunac duplikacje kodu.
+
+------------------------------------------------------------------------
+PARTIA 7: WYMOGI WDROZENIOWE I DOKUMENTACYJNE (29 pkt w karcie oceny)
+------------------------------------------------------------------------
+
+[ ] 21. Uruchamialne archiwa JAR serwera i klienta (3 pkt - kryt. 5.2)
+    - Przygotowac skrypt budujacy dwa wykonywalne archiwa: server.jar i client.jar
+      z poprawnym MANIFEST.MF (Main-Class) i kompilacja z --release (np. 17 lub 21).
+    - Przetestowac niezalezne uruchomienie: 1x server.jar + 2-3x client.jar jednoczesnie.
+
+[x] 22. Dokumentacja Javadoc (3 pkt - kryt. 5.1)
+    - [x] Dodac komentarze Javadoc (/** ... */) dla wszystkich klas, interfejsow i metod publicznych.
+    - [x] Wygenerowac dokumentacje HTML poleceniem ./generate-javadoc.sh (0 bledow, 0 ostrzezen).
+
+[ ] 23. Test wspolbieznosci (do weryfikacji i odbioru projektu)
+    - Napisac prosty test wielowatkowy (np. 10-20 klientow jednoczesnie skladajacych oferty
+      na te sama aukcje oraz w momencie jej wygasania), ktory potwierdzi brak dwoch zwyciezcow
+      i brak utraconych ofert.
+
+[ ] 24. Projekt systemu (UML + opis protokolu) i sprawozdanie PDF (23 pkt - kryt. 1 i 6)
+    - Diagram przypadkow uzycia + opis 2 przypadkow (aktor, scenariusz glowny, alternatywny).
+    - Diagram klas z krotkim omowieniem zasad OOP.
+    - Diagram sekwencji zlozenia oferty.
+    - Tabela komunikatow protokolu (nazwa, kierunek, format, odpowiedz) + przykladowa wymiana.
+    - Sprawozdanie PDF (8 rozdzialow wg sekcji 5 z "Projekt TPIII 2026.pdf": strona tytulowa,
+      wstep, UML, komunikacja sieciowa, wspolbieznosc, 10 fragmentow kodu ~25 linii z opisem,
+      zrzuty ekranu + sciezka uzytkownika, podsumowanie).

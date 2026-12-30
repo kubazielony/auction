@@ -21,6 +21,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
@@ -33,10 +34,18 @@ import javax.swing.border.Border;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 import java.util.List;
 
-import templates.*;
+import client.templates.*;
 import model.*;
 
+/**
+ * Główny menedżer interfejsu graficznego Swing oraz biblioteka ostylowanych komponentów UI.
+ * Odpowiada za przełączanie widoków w oknie aplikacji, dostarczanie zdarzeń z serwera do
+ * aktywnego widoku oraz wspólne elementy układu (pasek górny, pasek boczny, wiersze tabel).
+ */
 public class GUI {
+    private GUI() {}
+
+    /** Główny kolor akcentu interfejsu. */
     public static final Color WORD_BLUE = new Color(23, 52, 99);
     private static final Color WORD_BLUE_HOVER = new Color(15, 36, 71);
     private static final Color WHITE = Color.WHITE;
@@ -62,89 +71,201 @@ public class GUI {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
     }
 
+    /** Przełącza okno na ekran logowania bez komunikatu błędu. */
     public static void setViewLogin() {
-        currentUser = null;
-        setView("Serwis aukcyjny - Logowanie", new Login());
+        setViewLogin(null);
     }
 
+    /**
+     * Przełącza okno na ekran logowania i opcjonalnie wyświetla komunikat błędu.
+     *
+     * @param errorMessage treść komunikatu błędu lub {@code null}
+     */
+    public static void setViewLogin(String errorMessage) {
+        currentUser = null;
+        setView("Serwis aukcyjny - Logowanie", new Login(errorMessage));
+    }
+
+    /** Przełącza okno na formularz rejestracji. */
     public static void setViewRegister() {
         setView("Serwis aukcyjny - Rejestracja", new Register());
     }
 
+    /**
+     * Otwiera widok katalogu aukcji.
+     *
+     * @param user zalogowany użytkownik
+     */
     public static void setAuctionsView(User user) {
         setView("Serwis aukcyjny - Aukcje", new Auctions(user));
     }
 
+    /**
+     * Otwiera widok szczegółów pojedynczej aukcji wraz z listą jej ofert.
+     *
+     * @param auction obiekt aukcji
+     * @param bids    lista złożonych ofert
+     * @param user    zalogowany użytkownik
+     */
     public static void setAuctionView(Auction auction, List<Bid> bids, User user) {
         setView("Serwis aukcyjny - Szczegóły aukcji", new AuctionView(auction, bids, user));
     }
 
+    /**
+     * Otwiera widok aukcji wystawionych przez zalogowanego użytkownika.
+     *
+     * @param user zalogowany użytkownik
+     */
     public static void setMyAuctionsView(User user) {
         setView("Serwis aukcyjny - Moje aukcje", new MyAuctions(user));
     }
 
+    /**
+     * Otwiera widok aukcji wygranych przez zalogowanego użytkownika.
+     *
+     * @param user zalogowany użytkownik
+     */
     public static void setWonAuctionsView(User user) {
         setView("Serwis aukcyjny - Wygrane aukcje", new WonAuctions(user));
     }
 
+    /**
+     * Otwiera widok ofert złożonych przez zalogowanego użytkownika.
+     *
+     * @param user zalogowany użytkownik
+     */
     public static void setMyBidsView(User user) {
         setView("Serwis aukcyjny - Moje oferty", new MyBids(user));
     }
 
+    /**
+     * Otwiera formularz wystawiania nowej aukcji.
+     *
+     * @param user zalogowany użytkownik
+     */
     public static void setAddAuctionView(User user) {
         setView("Serwis aukcyjny - Dodaj aukcję", new AddAuction(user));
     }
 
+    /**
+     * Otwiera panel zarządzania kategoriami (dla administratora).
+     *
+     * @param user zalogowany administrator
+     */
     public static void setCategoriesView(User user) {
         setView("Serwis aukcyjny - Kategorie aukcji", new Categories(user));
     }
 
+    /**
+     * Otwiera panel zarządzania kontami użytkowników (dla administratora).
+     *
+     * @param user zalogowany administrator
+     */
     public static void setUsersView(User user) {
         setView("Serwis aukcyjny - Użytkownicy", new Users(user));
     }
 
+    /**
+     * Otwiera widok raportów administratora.
+     *
+     * @param user zalogowany administrator
+     */
     public static void setReportsView(User user) {
         setView("Serwis aukcyjny - Raporty", new Reports(user));
     }
     
 
     private static void setView(String title, Panel view) {
+        boolean wasVisible = frame.isVisible();
+        Dimension oldSize = frame.getSize();
         currentListener = (view instanceof ServerListener listener) ? listener : null;
         frame.setTitle(title);
         frame.setContentPane(view);
         frame.pack();
-        if (!frame.isVisible()) {
+        if (!wasVisible || !frame.getSize().equals(oldSize)) {
             frame.setLocationRelativeTo(null);
+        }
+        if (!wasVisible) {
             frame.setVisible(true);
         }
         frame.revalidate();
         frame.repaint();
     }
 
+    /**
+     * Sprawdza, czy podany widok jest aktualnie aktywnym odbiorcą komunikatów w oknie.
+     *
+     * @param listener instancja widoku do sprawdzenia
+     * @return {@code true}, jeśli to aktualnie wyświetlany widok
+     */
+    public static boolean isCurrentListener(ServerListener listener) {
+        return currentListener == listener;
+    }
+
+    /**
+     * Przekazuje zdarzenie {@code EVENT|...} z wątku sieciowego do aktywnego widoku na wątku EDT
+     * oraz obsługuje globalne powiadomienia (blokada konta, ogłoszenie zakończenia aukcji).
+     *
+     * @param message komunikat zdarzenia od serwera
+     */
     public static void notifyCurrentView(String message) {
         if (message.startsWith("EVENT|USER_BLOCKED|")) {
             String blockedLogin = message.substring("EVENT|USER_BLOCKED|".length());
             if (currentUser != null && currentUser.getLogin().equals(blockedLogin)) {
                 currentUser = null;
-                new Thread(() -> {
-                    Connection.sendAndReceive("LOGOUT");
-                    SwingUtilities.invokeLater(GUI::setViewLogin);
-                }).start();
+                Connection.sendAsync("LOGOUT", resp -> setViewLogin("Twoje konto zostało zablokowane"));
                 return;
             }
         }
         ServerListener listener = currentListener;
         if (listener != null) {
-            SwingUtilities.invokeLater(() -> listener.handleMessage(message));
+            SwingUtilities.invokeLater(() -> {
+                if (currentListener == listener) {
+                    listener.handleMessage(message);
+                }
+            });
+        }
+        if (message.startsWith("EVENT|AUCTION_CLOSED|")) {
+            String[] parts = message.split("\\|", -1);
+            if (parts.length >= 6) {
+                String id = parts[2];
+                String title = parts[3];
+                String price = parts[4];
+                String winner = parts[5];
+                User activeUser = currentUser;
+                SwingUtilities.invokeLater(() -> {
+                    String info;
+                    if (activeUser != null && activeUser.getLogin().equals(winner)) {
+                        info = "Gratulacje! Wygrałeś aukcję \"" + title + "\" (ID: " + id + ") za " + price + " zł!";
+                    } else if (!winner.isEmpty()) {
+                        info = "Aukcja \"" + title + "\" (ID: " + id + ") została zakończona.\nZwycięzca: " + winner + " (" + price + " zł).";
+                    } else {
+                        info = "Aukcja \"" + title + "\" (ID: " + id + ") została zakończona bez ofert.";
+                    }
+                    JOptionPane.showMessageDialog(frame, info, "Zakończenie aukcji", JOptionPane.INFORMATION_MESSAGE);
+                });
+            }
         }
     }
 
+    /**
+     * Zwraca obramowanie oddzielające kolejne wiersze tabeli.
+     *
+     * @return obramowanie wiersza
+     */
     public static Border rowBorder() {
         return BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, WORD_BLUE),
                 BorderFactory.createEmptyBorder(6, 0, 6, 0));
     }
 
+    /**
+     * Tworzy wiersz tabeli oparty na {@link GridBagLayout} o zadanych wagach kolumn.
+     *
+     * @param weights    tablica wag szerokości kolumn
+     * @param components komponenty odpowiadające kolejnym kolumnom
+     * @return zbudowany panel wiersza
+     */
     public static Panel createTableRow(double[] weights, JComponent... components) {
         Panel row = new Panel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
@@ -160,6 +281,17 @@ public class GUI {
         return row;
     }
 
+    /**
+     * Tworzy wiersz trzech podpisanych pól formularza obok siebie (np. dzień/miesiąc/rok).
+     *
+     * @param l1 etykieta pierwszego pola
+     * @param f1 pierwsze pole tekstowe
+     * @param l2 etykieta drugiego pola
+     * @param f2 drugie pole tekstowe
+     * @param l3 etykieta trzeciego pola
+     * @param f3 trzecie pole tekstowe
+     * @return panel zawierający trzy pola
+     */
     public static Panel createTripleRow(String l1, InputField f1, String l2, InputField f2, String l3, InputField f3) {
         Panel row = new Panel(new GridLayout(1, 3, 8, 0));
         row.add(createLabeledField(l1, f1));
@@ -168,6 +300,13 @@ public class GUI {
         return row;
     }
 
+    /**
+     * Tworzy kontener z etykietą nad polem tekstowym.
+     *
+     * @param text  tekst etykiety
+     * @param field pole tekstowe
+     * @return panel z etykietą i polem
+     */
     public static Panel createLabeledField(String text, InputField field) {
         Panel cell = new Panel(new BorderLayout());
         cell.add(new Label(text), BorderLayout.NORTH);
@@ -175,6 +314,12 @@ public class GUI {
         return cell;
     }
 
+    /**
+     * Formatuje pozostały czas do zakończenia aukcji w czytelnej postaci.
+     *
+     * @param endTime data i godzina zakończenia aukcji
+     * @return sformatowany czas pozostały do końca lub {@code "00h 00m 00s"} po wygaśnięciu
+     */
     public static String formatTimeLeft(LocalDateTime endTime) {
         if (endTime == null) {
             return "00h 00m 00s";
@@ -196,14 +341,34 @@ public class GUI {
         return String.format("%02dh %02dm %02ds", hours, minutes, seconds);
     }
 
+    /**
+     * Formatuje datę i godzinę w formacie {@code dd.MM.yyyy, HH:mm:ss}.
+     *
+     * @param time obiekt {@link LocalDateTime}
+     * @return sformatowana data lub pusty string dla {@code null}
+     */
     public static String formatBidTime(LocalDateTime time) {
         return time == null ? "" : time.format(BID_TIME_FORMAT);
     }
 
+    /**
+     * Tworzy element szczegółów aukcji w układzie klucz–wartość.
+     *
+     * @param key   etykieta pola
+     * @param value tekstowa wartość pola
+     * @return panel elementu szczegółów
+     */
     public static Panel detailItem(String key, String value) {
         return detailItem(key, new Label(value));
     }
 
+    /**
+     * Tworzy element szczegółów aukcji w układzie klucz–komponent etykiety.
+     *
+     * @param key        etykieta pola
+     * @param valueLabel komponent etykiety przechowujący wartość (np. aktualizowany licznik czasu)
+     * @return panel elementu szczegółów
+     */
     public static Panel detailItem(String key, Label valueLabel) {
         Panel item = new Panel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         HeaderLabel keyLabel = new HeaderLabel(key);
@@ -214,6 +379,14 @@ public class GUI {
         return item;
     }
 
+    /**
+     * Konfiguruje wspólny szkielet widoku zalogowanego użytkownika (pasek górny, pasek boczny i treść).
+     *
+     * @param panel      główny panel widoku
+     * @param body       panel centralnej treści widoku
+     * @param user       zalogowany użytkownik
+     * @param activeMenu nazwa aktywnej pozycji w menu bocznym
+     */
     public static void initializePanel(Panel panel, Panel body, User user, String activeMenu) {
         currentUser = user;
         panel.setLayout(new BorderLayout());
@@ -224,6 +397,12 @@ public class GUI {
         panel.add(body, BorderLayout.CENTER);
     }
 
+    /**
+     * Tworzy górny pasek informacji o zalogowanym użytkowniku wraz z przyciskiem wylogowania.
+     *
+     * @param user zalogowany użytkownik
+     * @return panel paska górnego
+     */
     public static Panel createTopBarString(User user) {
         String userBar;
         if (user.isAdmin()) {
@@ -241,8 +420,8 @@ public class GUI {
         Button logoutButton = new Button("Wyloguj");
 
         logoutButton.addActionListener(e -> {
-            Connection.sendAndReceive("LOGOUT");
-            setViewLogin();
+            logoutButton.setEnabled(false);
+            Connection.sendAsync("LOGOUT", resp -> setViewLogin());
         });
         
         topRight.add(logoutButton);
@@ -250,6 +429,13 @@ public class GUI {
         return topBar;
     }
 
+    /**
+     * Tworzy lewy pasek nawigacji z pozycjami zależnymi od roli użytkownika.
+     *
+     * @param user       zalogowany użytkownik
+     * @param activeMenu nazwa aktualnie wybranej zakładki
+     * @return panel paska bocznego
+     */
     public static Panel createSideBar(User user, String activeMenu) {
         Panel sidebar = new Panel(new BorderLayout());
         sidebar.setBackground(WORD_BLUE);
@@ -310,19 +496,28 @@ public class GUI {
         return sidebar;
     }
 
+    /** Ostylowane główne okno aplikacji. */
     public static class Frame extends JFrame {
+        /** Tworzy okno z białym tłem zawartości. */
         public Frame() {
             super();
             getContentPane().setBackground(WHITE);
         }
     }
 
+    /** Ostylowany panel bazowy z białym tłem. */
     public static class Panel extends JPanel {
+        /** Tworzy panel z domyślnym układem. */
         public Panel() {
             super();
             style();
         }
 
+        /**
+         * Tworzy panel z zadanym menedżerem układu.
+         *
+         * @param layout menedżer układu
+         */
         public Panel(LayoutManager layout) {
             super(layout);
             style();
@@ -333,11 +528,18 @@ public class GUI {
         }
     }
 
+    /** Główny ostylowany przycisk z obsługą efektu najechania myszą. */
     public static class Button extends JButton {
+        /** Tworzy pusty przycisk. */
         public Button() {
             this("");
         }
 
+        /**
+         * Tworzy przycisk z tekstem w domyślnej kolorystyce.
+         *
+         * @param text etykieta przycisku
+         */
         public Button(String text) {
             this(text, WORD_BLUE, WHITE, WORD_BLUE_HOVER, WHITE,
                     BorderFactory.createCompoundBorder(
@@ -345,6 +547,16 @@ public class GUI {
                             BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         }
 
+        /**
+         * Konstruktor bazowy dla podklas przycisków o niestandardowej kolorystyce.
+         *
+         * @param text    etykieta przycisku
+         * @param bg      kolor tła
+         * @param fg      kolor tekstu
+         * @param hoverBg kolor tła po najechaniu
+         * @param hoverFg kolor tekstu po najechaniu
+         * @param border  obramowanie przycisku
+         */
         protected Button(String text, Color bg, Color fg, Color hoverBg, Color hoverFg, Border border) {
             super(text);
             setFont(FONT_REGULAR);
@@ -371,7 +583,13 @@ public class GUI {
         }
     }
 
+    /** Czerwony przycisk przeznaczony dla operacji destrukcyjnych (np. usuwanie/odblokowanie). */
     public static class RedButton extends Button {
+        /**
+         * Tworzy czerwony przycisk z zadaną etykietą.
+         *
+         * @param text etykieta przycisku
+         */
         public RedButton(String text) {
             super(text, WHITE, ERROR_RED, ERROR_RED, WHITE,
                     BorderFactory.createCompoundBorder(
@@ -382,7 +600,13 @@ public class GUI {
         }
     }
 
+    /** Kompaktowy przycisk używany w wierszach tabel i paskach filtrów. */
     public static class SmallButton extends Button {
+        /**
+         * Tworzy mniejszy przycisk z zadaną etykietą.
+         *
+         * @param text etykieta przycisku
+         */
         public SmallButton(String text) {
             super(text, WORD_BLUE, WHITE, WORD_BLUE_HOVER, WHITE,
                     BorderFactory.createCompoundBorder(
@@ -392,7 +616,14 @@ public class GUI {
         }
     }
 
+    /** Przycisk pozycji menu w lewym pasku nawigacji. */
     public static class SidebarButton extends JButton {
+        /**
+         * Tworzy przycisk menu bocznego.
+         *
+         * @param text   etykieta zakładki
+         * @param active czy zakładka jest aktualnie wybrana
+         */
         public SidebarButton(String text, boolean active) {
             super(text);
             setFont(FONT_REGULAR);
@@ -424,12 +655,19 @@ public class GUI {
         }
     }
 
+    /** Podstawowa ostylowana etykieta tekstowa. */
     public static class Label extends JLabel {
+        /** Tworzy pustą etykietę. */
         public Label() {
             super();
             style();
         }
 
+        /**
+         * Tworzy etykietę z zadanym tekstem.
+         *
+         * @param text treść etykiety
+         */
         public Label(String text) {
             super(text);
             style();
@@ -442,43 +680,70 @@ public class GUI {
         }
     }
 
+    /** Pogrubiona etykieta nagłówkowa używana w tabelach i tytułach sekcji. */
     public static class HeaderLabel extends Label {
+        /** Tworzy pustą etykietę nagłówkową. */
         public HeaderLabel() {
             super();
             setFont(FONT_BOLD);
         }
 
+        /**
+         * Tworzy etykietę nagłówkową z zadanym tekstem.
+         *
+         * @param text tekst nagłówka
+         */
         public HeaderLabel(String text) {
             super(text);
             setFont(FONT_BOLD);
         }
     }
 
+    /** Mniejsza etykieta do wyświetlania identyfikatorów liczbowych. */
     public static class IdLabel extends Label {
+        /**
+         * Tworzy etykietę identyfikatora.
+         *
+         * @param text tekst identyfikatora
+         */
         public IdLabel(String text) {
             super(text);
             setFont(FONT_SMALL);
         }
     }
 
+    /** Etykieta w kolorze czerwonym służąca do prezentacji komunikatów błędów. */
     public static class ErrorLabel extends Label {
+        /** Tworzy pustą etykietę błędu. */
         public ErrorLabel() {
             super();
             setForeground(ERROR_RED);
         }
 
+        /**
+         * Tworzy etykietę błędu z zadanym tekstem.
+         *
+         * @param text treść komunikatu błędu
+         */
         public ErrorLabel(String text) {
             super(text);
             setForeground(ERROR_RED);
         }
     }
 
+    /** Pole tekstowe z dolnym podkreśleniem używane w formularzach logowania i rejestracji. */
     public static class TextField extends JTextField {
+        /** Tworzy puste pole tekstowe. */
         public TextField() {
             super(18);
             style();
         }
 
+        /**
+         * Tworzy pole tekstowe z wartością początkową.
+         *
+         * @param text wartość początkowa
+         */
         public TextField(String text) {
             super(text, 18);
             style();
@@ -496,12 +761,19 @@ public class GUI {
         }
     }
 
+    /** Pole tekstowe z pełnym obramowaniem używane w formularzach i filtrach. */
     public static class InputField extends JTextField {
+        /** Tworzy puste pole wejściowe. */
         public InputField() {
             super(18);
             style();
         }
 
+        /**
+         * Tworzy pole wejściowe z wartością początkową.
+         *
+         * @param text wartość początkowa
+         */
         public InputField(String text) {
             super(text, 18);
             style();
@@ -519,12 +791,19 @@ public class GUI {
         }
     }
 
+    /** Wieloliniowe pole tekstowe z zawijaniem wierszy dla opisów aukcji. */
     public static class TextArea extends JTextArea {
+        /** Tworzy puste pole wieloliniowe. */
         public TextArea() {
             super(3, 18);
             style();
         }
 
+        /**
+         * Tworzy pole wieloliniowe z wartością początkową.
+         *
+         * @param text wartość początkowa
+         */
         public TextArea(String text) {
             super(text, 3, 18);
             style();
@@ -544,7 +823,13 @@ public class GUI {
         }
     }
 
+    /**
+     * Ostylowana lista rozwijana.
+     *
+     * @param <T> typ elementów na liście rozwijanej
+     */
     public static class ComboBox<T> extends JComboBox<T> {
+        /** Tworzy pustą listę rozwijaną. */
         public ComboBox() {
             super();
             style();
@@ -560,7 +845,9 @@ public class GUI {
         }
     }
 
+    /** Ostylowane pole hasła z dolnym podkreśleniem. */
     public static class PasswordField extends JPasswordField {
+        /** Tworzy puste pole hasła. */
         public PasswordField() {
             super(18);
             style();
@@ -578,7 +865,13 @@ public class GUI {
         }
     }
 
+    /** Ostylowany kontener przewijany z pionowym paskiem przewijania. */
     public static class ScrollPane extends JScrollPane {
+        /**
+         * Tworzy kontener przewijany dla przekazanego panelu zawartości.
+         *
+         * @param content panel zawartości do przewijania
+         */
         public ScrollPane(Panel content) {
             super();
             Panel wrapper = new Panel(new BorderLayout());

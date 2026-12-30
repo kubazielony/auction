@@ -3,10 +3,12 @@ set -e
 
 cd "$(dirname "$0")"
 
-JAVA_BIN="/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin"
-if [ -x "$JAVA_BIN/javac" ]; then
-    JAVAC="$JAVA_BIN/javac"
-    JAVA="$JAVA_BIN/java"
+if [ -x "/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin/javac" ]; then
+    JAVAC="/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin/javac"
+    JAVA="/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home/bin/java"
+elif [ -x "/opt/homebrew/opt/openjdk@21/bin/javac" ]; then
+    JAVAC="/opt/homebrew/opt/openjdk@21/bin/javac"
+    JAVA="/opt/homebrew/opt/openjdk@21/bin/java"
 else
     JAVAC="javac"
     JAVA="java"

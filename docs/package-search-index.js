@@ -1,0 +1,1 @@
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"client"},{"l":"client.templates"},{"l":"model"},{"l":"server"}];updateSearchResults();
